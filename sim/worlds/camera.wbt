@@ -1,0 +1,63 @@
+#VRML_SIM R2027a utf8
+WorldInfo {
+  title "HL / Road 01"
+  basicTimeStep 20
+  FPS 30
+  randomSeed 42
+  contactProperties [
+    ContactProperties { bounce 0 coulombFriction [ 1 ] bumpSound "" rollSound "" slideSound "" }
+    ContactProperties { material1 "glide" bounce 0 coulombFriction [ 0.02 ] bumpSound "" rollSound "" slideSound "" }
+  ]
+}
+Viewpoint { position 3 -5.85 9.4 orientation -0.44721359549995787 0.4472135954999579 0.7745966692414833 1.8234765819369751 fieldOfView 0.94 ambientOcclusionRadius 0 bloomThreshold -1 }
+Background { skyColor [ 0.045 0.085 0.14 ] }
+DEF SUN DirectionalLight { direction -0.5 0.25 -1 ambientIntensity 1 intensity 1.7 castShadows FALSE }
+DirectionalLight { direction 0.65 -1 -0.7 intensity 1.1 }
+DEF FLOOR Solid { translation 3 0 -0.05 name "floor" children [ Shape { appearance DEF GROUND PBRAppearance { baseColor .32 .43 .29 metalness 0 roughness 1 } geometry Box { size 36 36 0.1 } } ] boundingObject Box { size 36 36 0.1 } }
+DEF CAR Robot {
+  name "Rover"
+  supervisor TRUE
+  controller "bench"
+  translation 0 0 0.058
+  children [
+    Camera {
+      name "front" translation 0.112 0 0.095 rotation 0 1 0 0.30
+      width 160 height 120 fieldOfView 1.53 near 0.008
+    }
+Pose { translation 0 0 0 children [ Shape { appearance PBRAppearance { baseColor .99 .78 .06 metalness 0 roughness 0.85 } geometry Box { size .207 .137 .063 } } ] }
+Pose { translation 0.064 0 0.055 children [ Shape { appearance PBRAppearance { baseColor .04 .08 .14 metalness 0 roughness 0.85 } geometry Box { size .09 .092 .064 } } ] }
+Pose { translation -0.05 0 0.038 children [ Shape { appearance PBRAppearance { baseColor .055 .12 .2 metalness 0 roughness 0.85 } geometry Box { size .058 .11 .015 } } ] }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0 0.073 -0.012 }
+      device [ RotationalMotor { name "left" maxVelocity 12 maxTorque 0.16 sound "" } ]
+      endPoint Solid {
+        translation 0 0.073 -0.012 rotation 1 0 0 -1.570796327
+        name "left tire"
+        children [ Shape { appearance PBRAppearance { baseColor .035 .055 .085 metalness 0 roughness 0.85 } geometry Cylinder { radius 0.045 height 0.028 } } ]
+        boundingObject Cylinder { radius 0.045 height 0.028 }
+        physics Physics { density -1 mass 0.04 }
+      }
+    }
+    Solid { name "skid0" contactMaterial "glide" translation 0.085 0 -.044
+      children [ Shape { appearance PBRAppearance { baseColor .23 .25 .30 metalness 0 roughness 0.85 } geometry Sphere { radius 0.0125 } } ]
+      boundingObject Sphere { radius 0.0125 } physics Physics { density -1 mass 0.006 }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0 -0.073 -0.012 }
+      device [ RotationalMotor { name "right" maxVelocity 12 maxTorque 0.16 sound "" } ]
+      endPoint Solid {
+        translation 0 -0.073 -0.012 rotation 1 0 0 -1.570796327
+        name "right tire"
+        children [ Shape { appearance PBRAppearance { baseColor .035 .055 .085 metalness 0 roughness 0.85 } geometry Cylinder { radius 0.045 height 0.028 } } ]
+        boundingObject Cylinder { radius 0.045 height 0.028 }
+        physics Physics { density -1 mass 0.04 }
+      }
+    }
+    Solid { name "skid1" contactMaterial "glide" translation -0.085 0 -.044
+      children [ Shape { appearance PBRAppearance { baseColor .23 .25 .30 metalness 0 roughness 0.85 } geometry Sphere { radius 0.0125 } } ]
+      boundingObject Sphere { radius 0.0125 } physics Physics { density -1 mass 0.006 }
+    }
+  ]
+  boundingObject Box { size .207 .137 .063 }
+  physics Physics { density -1 mass .51 }
+}
