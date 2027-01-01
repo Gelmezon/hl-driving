@@ -6,7 +6,6 @@ import select
 import struct
 import subprocess
 import sys
-import traceback
 from pathlib import Path
 
 import cv2
@@ -40,8 +39,7 @@ def render(q):
         for x, y, a in pts:
             for width in (low, high):
                 coords.append(
-                    "%.6f %.6f %.4f"
-                    % (x - width * math.sin(a), y + width * math.cos(a), z)
+                    f"{x - width * math.sin(a):.6f} {y + width * math.cos(a):.6f} {z:.4f}"
                 )
         ix = " ".join(
             f"{i} {i + 2} {i + 3} {i + 1} -1"
@@ -81,8 +79,9 @@ def render(q):
     )
     for bx, by in posts(q):
         node = node[:-3] + (
-            " Transform { translation %.6f %.6f 0.065 children [ Shape { appearance PBRAppearance { baseColor %s metalness 0 } geometry Cylinder { radius 0.072 height 0.13 } } ] } ] }"
-            % (bx, by, q.get("color", "0.83 0.25 0.04"))
+            " Transform {{ translation {:.6f} {:.6f} 0.065 children [ Shape {{ appearance PBRAppearance {{ baseColor {} metalness 0 }} geometry Cylinder {{ radius 0.072 height 0.13 }} }} ] }} ] }}".format(
+                bx, by, q.get("color", "0.83 0.25 0.04")
+            )
         )
     s.getRoot().getField("children").importMFNodeFromString(-1, node)
     s.getFromDef("GROUND").getField("baseColor").setSFColor(
@@ -190,7 +189,7 @@ def go():
                     first = hashlib.sha256(img).hexdigest()
                 if i < 6 or (i % 10 == 0):
                     cv2.imwrite(
-                        str(folder / ("%03d.png" % i)),
+                        str(folder / f"{i:03d}.png"),
                         img,
                         [cv2.IMWRITE_PNG_COMPRESSION, 1],
                     )
@@ -246,16 +245,16 @@ def go():
                 comments="",
                 fmt="%.8f",
             )
-            row = dict(
-                track=name,
-                status=status,
-                progress=round(float(progress), 5),
-                best=round(float(best), 5),
-                seconds=len(trace) * 0.02,
-                frames=len(actions),
-                first=first,
-                p95_ms=round(float(np.percentile(costs, 95)), 4),
-            )
+            row = {
+                "track": name,
+                "status": status,
+                "progress": round(float(progress), 5),
+                "best": round(float(best), 5),
+                "seconds": len(trace) * 0.02,
+                "frames": len(actions),
+                "first": first,
+                "p95_ms": round(float(np.percentile(costs, 95)), 4),
+            }
             print(json.dumps(row), file=log, flush=True)
             print(name, status, round(progress, 2), flush=True)
     (goal / "done").write_text("ok")
@@ -273,12 +272,10 @@ proc = subprocess.Popen(
         if k in ["PATH", "LANG", "LC_ALL", "HOME", "TMPDIR"]
     },
 )
+exit_code = 1
 try:
     go()
-except Exception:
-    traceback.print_exc()
-    s.simulationQuit(1)
-else:
-    s.simulationQuit(0)
+    exit_code = 0
 finally:
     proc.terminate()
+    s.simulationQuit(exit_code)

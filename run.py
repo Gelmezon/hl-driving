@@ -60,7 +60,7 @@ def main():
     shutil.copyfile(source, base / "plan.json")
     shutil.copyfile(ROOT / "drivers" / (args.driver + ".py"), data / "driver.py")
     (bench / "runtime.ini").write_text(f"[python]\nCOMMAND={sys.executable}\n")
-    (base / "job.json").write_text(json.dumps(dict(name=args.driver, cases=cases)))
+    (base / "job.json").write_text(json.dumps({"name": args.driver, "cases": cases}))
     print("Recording to", data, flush=True)
     with (base / "webots.log").open("w") as log:
         proc = subprocess.run(
@@ -75,6 +75,7 @@ def main():
                 "--stderr",
                 str(base / "worlds/road.wbt"),
             ],
+            check=False,
             stdout=log,
             stderr=subprocess.STDOUT,
             timeout=120 + 60 * len(cases),
