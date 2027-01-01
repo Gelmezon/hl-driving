@@ -1,5 +1,6 @@
 """Check the published tables and reconstruct the Z00 contact from the logged poses."""
 
+import argparse
 import csv
 import hashlib
 import json
@@ -211,8 +212,81 @@ def gap(row, bx, by):
     return math.hypot(max(0, u - 0.1035), max(0, v - 0.098)) - 0.072
 
 
+def source_records(root, rows):
+    expected = {(r["engine"], r["model"], r["track"]): r for r in rows}
+    for f in (root / "05-06").rglob("scores.jsonl"):
+        engine = f.parents[2].relative_to(root / "05-06").as_posix()
+        policy = hashlib.sha256((f.parent / "driver.py").read_bytes()).hexdigest()
+        for line in f.read_text().splitlines():
+            score = json.loads(line)
+            key = (engine, f.parent.name, score["track"])
+            r = expected.pop(key)
+            check(
+                policy == r["policy"]
+                and r["status"] == score["status"]
+                and r["first"] == score["first"]
+                and float(r["progress"]) == score["progress"],
+                key,
+            )
+    check(not expected, "missing source records")
+    print(f"{len(rows)} source records agree with rows.csv")
+
+
+def post_records(root, rows):
+    commands = {}
+    trials = [
+        r
+        for r in rows
+        if r["engine"] in ("novel", "block", "double") and r["model"] in ("hl5", "hl6")
+    ]
+    check(len(trials) == 72, "missing obstacle results")
+    for r in trials:
+        engine, model, track = r["engine"], r["model"], r["track"]
+        folder = root / engine / "data" / model / track
+        sets = json.loads((root / engine / "plan.json").read_text())["sets"]
+        case = next(c for group in sets.values() for c in group if c["key"] == track)
+        with (folder / "trajectory.csv").open() as f:
+            trace = list(csv.DictReader(f))
+        check(round(float(trace[-1]["s"]), 5) == float(r["progress"]), folder)
+        check(all(float(t["margin"]) >= 0 for t in trace), folder)
+        if r["group"] == "paint":
+            with (folder / "actions.csv").open() as f:
+                commands[track, model] = [
+                    (a["left"], a["right"]) for a in csv.DictReader(f)
+                ]
+            continue
+        posts = [case[k] for k in ("obstacle", "second") if k in case]
+        minimum = min(gap(t, *p) for p in posts for t in trace)
+        check(abs(minimum - float(r["post_gap_m"])) <= 1e-7, folder)
+        hits = [
+            (i, j)
+            for i, t in enumerate(trace)
+            for j, p in enumerate(posts)
+            if gap(t, *p) <= 0
+        ]
+        expected = (
+            [(len(trace) - 1, len(posts) - 1)] if r["status"] == "contact" else []
+        )
+        check(hits == expected, folder)
+    check(
+        len(commands) == 16
+        and all(commands[k, "hl5"] == commands[k, "hl6"] for k, _ in commands),
+        "paint control commands",
+    )
+    print("72 obstacle and paint runs checked against poses and wheel logs")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--trials", type=Path, help="Unpacked trials directory")
+    parser.add_argument("--posts", type=Path, help="Unpacked posts directory")
+    args = parser.parse_args()
+
     rows = read("05-06/rows.csv")
     archive(rows)
     learning(rows)
     obstacles(rows)
+    if args.trials:
+        source_records(args.trials, rows)
+    if args.posts:
+        post_records(args.posts, rows)
