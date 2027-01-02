@@ -24,6 +24,8 @@ def step(n=1):
 
 
 def posts(q):
+    if "layout" in q:
+        return q["layout"]
     return [q[k] for k in ("obstacle", "second") if q.get(k)]
 
 

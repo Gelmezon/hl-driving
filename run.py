@@ -1,6 +1,7 @@
 """Run one recorded road layout or a complete group in a new Webots project."""
 
 import argparse
+import gzip
 import json
 import os
 import shutil
@@ -17,13 +18,11 @@ SIM = ROOT / "sim"
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "driver", choices=sorted(f.stem for f in (ROOT / "drivers").glob("*.py"))
-    )
-    p.add_argument(
-        "suite",
-        choices=("stock", "narrow", "camera", "stress", "block", "novel", "double"),
-    )
+    drivers = {f.stem: f for f in (ROOT / "drivers").glob("*.py")}
+    for f in (ROOT / "system0").glob("[0-9][0-9]/drivers/*.py"):
+        drivers[f"{f.parent.parent.name}-{f.stem}"] = f
+    p.add_argument("driver", choices=sorted(drivers))
+    p.add_argument("suite", help="e.g. block, double, curves, new, extra")
     p.add_argument("track", nargs="?", help="e.g. Z00. Omit to run the whole suite.")
     p.add_argument("--port", type=int, default=1432)
     args = p.parse_args()
@@ -36,7 +35,18 @@ def main():
     world = args.suite if args.suite in ("narrow", "camera") else "stock"
     plan = "stock" if world != "stock" else args.suite
     source = SIM / "plans" / (plan + ".json")
-    sets = json.loads(source.read_text())["sets"]
+    driver = drivers[args.driver]
+    if driver.parent == ROOT / "drivers":
+        if args.suite not in ("stock", "narrow", "camera", "stress", "block", "novel", "double"):
+            p.error("Unknown original suite")
+        sets = json.loads(source.read_text())["sets"]
+    else:
+        with gzip.open(driver.parent.parent / "tracks.json.gz", "rt") as f:
+            sets = json.load(f)
+        if args.suite not in sets:
+            p.error("Choose a suite from " + ", ".join(sets))
+        sets = {args.suite: sets[args.suite]}
+
     cases = [
         (k, i)
         for k, v in sets.items()
@@ -57,8 +67,8 @@ def main():
     shutil.copyfile(SIM / "worlds" / (world + ".wbt"), base / "worlds/road.wbt")
     shutil.copyfile(SIM / "bench.py", bench / "bench.py")
     shutil.copyfile(SIM / "execute.py", base / "execute.py")
-    shutil.copyfile(source, base / "plan.json")
-    shutil.copyfile(ROOT / "drivers" / (args.driver + ".py"), data / "driver.py")
+    (base / "plan.json").write_text(json.dumps({"sets": sets}))
+    shutil.copyfile(driver, data / "driver.py")
     (bench / "runtime.ini").write_text(f"[python]\nCOMMAND={sys.executable}\n")
     (base / "job.json").write_text(json.dumps({"name": args.driver, "cases": cases}))
     print("Recording to", data, flush=True)
@@ -89,7 +99,7 @@ def main():
         raise SystemExit("Incomplete or out-of-order results")
     for row, (g, i), (_, ok, robust, _, _) in zip(rows, cases, assess(data)):
         label = row["status"]
-        if ok and not sets[g][i].get("obstacle"):
+        if ok and not any(sets[g][i].get(k) for k in ("obstacle", "layout")):
             label = "robust" if robust else "pass"
         print(row["track"], label, f"{row['progress']:.5f} m")
 

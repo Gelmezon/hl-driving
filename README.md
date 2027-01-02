@@ -8,6 +8,12 @@ The clue was [this return statement](drivers/hl6.py#L111-L139). Once the rover f
 
 The blue line follows the axle. The box marks the final footprint. Both plots use the same scale. [One-post trace](data/Z00/block.csv) · [Two-post trace](data/Z00/double.csv) · [40-second video](https://github.com/Gelmezon/hl-driving/releases/download/hl06/HL-Results-06.mp4) · [中文实验笔记](notes/zh.md)
 
+## What changed after round 6?
+
+I tried [classifying the task before editing the driver](system0/README.md). On the eight two-post roads above, three ordinary HL drivers finished 0 of 24 runs. Three drivers given a separate task interpretation finished 24 of 24. Move the posts closer and that advantage shrinks. By round 11 both groups finished 81 of 108 runs on the harder three-post layouts.
+
+[Five paired experiments](system0/) · [中文记录](system0/README.zh.md) · [Videos and run records](https://github.com/Gelmezon/hl-driving/releases/tag/hl11)
+
 ## What did the model learn?
 
 I wanted to see how far a language model could get with a simulator, a driving task and feedback from its own attempts. It started with the camera and motor interfaces, vehicle dimensions and scoring rules. It wrote the first controller, chose practice cases, inspected failures and edited the Python code between runs. Later it wrote a regression test for skills it had lost. That's what *heuristic learning* (HL) means here.
